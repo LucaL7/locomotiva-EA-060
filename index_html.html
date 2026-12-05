@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulator 3D CAD — CFR 060-EA / 477-689-0 (LE 5100 kW)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Canvas Principal Three.js 3D -->
+  <canvas id="viewport3d"></canvas>
+
+  <!-- Bara Superioară: Identificare CAD & Telemetrie Principală -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Identificare Locomotivă -->
+    <div class="cad-panel rounded-xl px-3.5 py-2 pointer-events-auto flex items-center gap-3">
+      <div class="w-2 h-9 rounded-full bg-cyan-400 shadow-[0_0_12px_#00f0ff]"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-mono-tech uppercase tracking-widest text-cyan-400">CAD 3D // Co'Co'</span>
+          <span class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 text-cyan-300">25 kV · 50 Hz</span>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white leading-tight">
+          <span id="header-loco-title">CFR 477-689-0</span> <span class="text-cyan-300 font-normal text-xs">(EA 5100 kW)</span>
+        </h1>
+      </div>
+    </div>
+
+    <!-- Telemetrie Digitală & Analogică -->
+    <div class="cad-panel rounded-xl px-3.5 py-2 pointer-events-auto flex flex-wrap items-center gap-3 sm:gap-5">
+      <div class="relative w-12 h-12 hidden sm:flex items-center justify-center">
+        <svg viewBox="0 0 100 100" class="w-full h-full">
+          <circle cx="50" cy="50" r="44" fill="rgba(4,12,26,0.9)" stroke="rgba(56,189,248,0.35)" stroke-width="3" />
+          <path d="M 19 81 A 42 42 0 1 1 81 81" fill="none" stroke="rgba(0,240,255,0.25)" stroke-width="4" stroke-linecap="round" />
+          <line id="analog-needle" x1="50" y1="50" x2="22" y2="78" stroke="#00f0ff" stroke-width="3" stroke-linecap="round" />
+          <circle cx="50" cy="50" r="5" fill="#38bdf8" />
+        </svg>
+      </div>
+
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-sky-300/75 font-mono-tech">Viteză</div>
+        <div class="font-mono-tech text-lg sm:text-xl font-bold text-cyan-300 leading-none">
+          <span id="tel-speed-kmh">0.0</span> <span class="text-xs font-normal text-sky-400">km/h</span>
+          <span class="text-[11px] text-sky-300/60 ml-1">(<span id="tel-speed-ms">0.00</span> m/s)</span>
+        </div>
+      </div>
+
+      <div class="h-7 w-px bg-sky-500/20 hidden sm:block"></div>
+
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-sky-300/75 font-mono-tech">Accelerație</div>
+        <div class="font-mono-tech text-sm sm:text-base font-semibold text-white leading-none">
+          <span id="tel-accel">0.00</span> <span class="text-xs text-sky-400">m/s²</span>
+        </div>
+      </div>
+
+      <div class="h-7 w-px bg-sky-500/20 hidden md:block"></div>
+
+      <div class="hidden md:block">
+        <div class="text-[10px] uppercase tracking-wider text-sky-300/75 font-mono-tech">Putere / Curent MT</div>
+        <div class="font-mono-tech text-sm font-semibold text-emerald-300 leading-none">
+          <span id="tel-power">0</span> kW <span class="text-sky-300/65 text-xs">(<span id="tel-current">0</span> A)</span>
+        </div>
+      </div>
+
+      <div class="h-7 w-px bg-sky-500/20 hidden lg:block"></div>
+
+      <div class="hidden lg:block">
+        <div class="text-[10px] uppercase tracking-wider text-sky-300/75 font-mono-tech">Poziție</div>
+        <div class="font-mono-tech text-sm font-semibold text-sky-200 leading-none">
+          km <span id="tel-pos">0.000</span>
+        </div>
+      </div>
+
+      <div id="slip-badge" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-500 text-rose-300 font-mono-tech text-xs font-bold pulse-slip">
+        ⚠ PATINARE
+      </div>
+    </div>
+
+    <!-- Zona Dreapta-Sus: ViewCube 3D + Butoane Cameră & Vectori -->
+    <div class="flex items-start gap-2 pointer-events-auto">
+      <div class="cad-panel rounded-xl p-1.5 flex flex-col gap-1">
+        <button id="btn-livery" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech bg-rose-500/25 border border-rose-400/50 text-rose-200 hover:bg-rose-500/40 transition cursor-pointer" title="Comută între 477-689-0 (Delfin) și 060-EA-247 (Clasic)">
+          🎨 477-689-0
+        </button>
+        <button id="btn-iso" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/40 transition cursor-pointer" title="Vedere Izometrică 3D">
+          ◈ IZO 3D
+        </button>
+        <button id="btn-vectors" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech bg-sky-900/50 border border-sky-500/30 text-sky-200 hover:bg-sky-800/60 transition cursor-pointer" title="Afișează / Ascunde săgețile de forță 3D">
+          ↗ Vectori: ON
+        </button>
+        <button id="btn-wireframe" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech bg-sky-900/50 border border-sky-500/30 text-sky-200 hover:bg-sky-800/60 transition cursor-pointer" title="Comută modul de randare CAD">
+          ⬡ CAD: Realist
+        </button>
+        <button id="btn-reset" class="px-2.5 py-1 rounded-lg text-[11px] font-mono-tech bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/35 transition cursor-pointer" title="Oprește locomotiva și resetează poziția">
+          ↺ Reset
+        </button>
+      </div>
+
+      <!-- Cub de Orientare 3D Interactiv (ViewCube) -->
+      <div class="cad-panel rounded-xl p-1.5 flex flex-col items-center">
+        <div class="viewcube-scene" id="viewcube-container">
+          <div class="viewcube" id="viewcube">
+            <div class="vc-face vc-front" data-view="front">FAȚĂ</div>
+            <div class="vc-face vc-back" data-view="back">SPATE</div>
+            <div class="vc-face vc-right" data-view="right">DREAPTA</div>
+            <div class="vc-face vc-left" data-view="left">STÂNGA</div>
+            <div class="vc-face vc-top" data-view="top">SUS</div>
+            <div class="vc-face vc-bottom" data-view="bottom">JOS</div>
+          </div>
+        </div>
+        <span class="text-[9px] font-mono-tech text-sky-300/70 mt-0.5">VIEWCUBE 360°</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Indiciu Interactiv Plutitor -->
+  <div id="hint-banner" class="fixed top-24 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-700">
+    <div class="px-3.5 py-1.5 rounded-full bg-cyan-950/85 border border-cyan-400/45 text-cyan-200 text-[11px] font-mono-tech shadow-lg flex items-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+      <span>Click stânga + Drag = Orbitare 360° · Click dreapta = Pan · Scroll = Zoom · Space = Reset</span>
+    </div>
+  </div>
+
+  <!-- Panou Stânga-Jos: Pupitru Mecanic (Regulator Automat de Viteză) -->
+  <section id="panel-controls" class="fixed bottom-3 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-80 cad-panel rounded-2xl p-3.5 transition-all">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <span id="pupitru-loco-label" class="text-xs font-mono-tech uppercase tracking-wider text-cyan-300 font-bold">Pupitru // 477-689-0</span>
+        <button id="btn-toggle-panels" class="px-1.5 py-0.5 rounded text-[10px] font-mono-tech bg-sky-900/80 border border-sky-400/35 text-sky-200 hover:bg-sky-800 cursor-pointer" title="Ascunde / Afișează controalele">
+          ▾ Ascunde
+        </button>
+      </div>
+      <span id="f-net-badge" class="text-xs font-mono-tech text-emerald-300 font-semibold">F_rez: 0.0 kN</span>
+    </div>
+
+    <div id="controls-body">
+      <!-- Linie Selectivă de Viteză (Cruise Control Automat) -->
+      <div class="mb-2.5 bg-slate-950/60 p-2.5 rounded-xl border border-cyan-500/25">
+        <div class="flex justify-between items-center text-xs mb-1.5">
+          <span class="text-cyan-200 font-medium">Viteză selectată (V<sub>set</sub>)</span>
+          <span class="font-mono-tech font-bold text-sm text-cyan-300"><span id="val-target-speed">0</span> km/h</span>
+        </div>
+        <div class="flex items-center gap-2 mb-2">
+          <button id="speed-down" class="w-7 h-7 rounded-lg bg-sky-900/75 border border-sky-400/35 text-cyan-300 font-bold hover:bg-sky-800 cursor-pointer" title="-5 km/h">-</button>
+          <input id="slider-target-speed" type="range" min="0" max="160" step="1" value="0" class="flex-1" />
+          <button id="speed-up" class="w-7 h-7 rounded-lg bg-sky-900/75 border border-sky-400/35 text-cyan-300 font-bold hover:bg-sky-800 cursor-pointer" title="+5 km/h">+</button>
+        </div>
+        <!-- Repere rapide pe linia de viteză -->
+        <div class="grid grid-cols-6 gap-1">
+          <button data-vset="0" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-rose-500/25 border border-rose-400/45 text-rose-200 hover:bg-rose-500/40 cursor-pointer">0</button>
+          <button data-vset="30" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-sky-950/80 border border-sky-500/30 text-sky-300 hover:bg-sky-800 cursor-pointer">30</button>
+          <button data-vset="50" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-sky-950/80 border border-sky-500/30 text-sky-300 hover:bg-sky-800 cursor-pointer">50</button>
+          <button data-vset="80" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-sky-950/80 border border-sky-500/30 text-sky-300 hover:bg-sky-800 cursor-pointer">80</button>
+          <button data-vset="120" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-sky-950/80 border border-sky-500/30 text-sky-300 hover:bg-sky-800 cursor-pointer">120</button>
+          <button data-vset="160" class="vset-preset py-1 rounded text-[10px] font-mono-tech bg-sky-950/80 border border-sky-500/30 text-sky-300 hover:bg-sky-800 cursor-pointer">160</button>
+        </div>
+      </div>
+
+      <!-- Slider Dedicat de Frânare (Knorr + Reostatică) -->
+      <div class="mb-2.5 bg-slate-950/60 p-2.5 rounded-xl border border-rose-500/30">
+        <div class="flex justify-between items-center text-xs mb-1.5">
+          <span class="text-rose-200 font-medium">Frână tren (Knorr / Reostatică)</span>
+          <span class="font-mono-tech font-bold text-sm text-rose-300"><span id="val-brake">0</span>% <span id="val-pipe-bar" class="text-[10px] font-normal text-sky-300/75">(5.0 bar)</span></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="brake-release" class="px-2 h-7 rounded-lg bg-emerald-950/80 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono-tech hover:bg-emerald-900 cursor-pointer" title="Slăbire completă frână (5.0 bar)">Slăbit</button>
+          <input id="slider-brake" type="range" min="0" max="100" step="1" value="0" class="flex-1 brake-slider" />
+          <button id="brake-rapid" class="px-2 h-7 rounded-lg bg-rose-950/80 border border-rose-400/40 text-rose-300 text-[10px] font-mono-tech hover:bg-rose-900 cursor-pointer" title="Frânare de urgență 100%">Rapid</button>
+        </div>
+      </div>
+
+      <!-- Stare Graduator Automat -->
+      <div class="flex justify-between items-center mb-2.5 text-[11px] font-mono-tech bg-slate-950/50 rounded-xl px-2.5 py-1.5 border border-sky-500/20">
+        <span class="text-sky-300/75">Graduator automat:</span>
+        <span class="text-cyan-300 font-bold">Treapta <span id="val-notch">0</span> / 40</span>
+      </div>
+
+      <!-- Sisteme Auxiliare & Sens de Mers -->
+      <div class="grid grid-cols-3 gap-1.5">
+        <button id="btn-dir" class="py-1.5 px-1.5 rounded-lg text-[11px] font-mono-tech bg-sky-900/75 border border-sky-400/40 text-cyan-200 hover:bg-sky-800 transition cursor-pointer">
+          ÎNAINTE →
+        </button>
+        <button id="btn-sand" class="py-1.5 px-1.5 rounded-lg text-[11px] font-mono-tech bg-sky-950/75 border border-sky-500/30 text-sky-300 hover:bg-sky-900 cursor-pointer">
+          Nisip: OFF
+        </button>
+        <button id="btn-panto" class="py-1.5 px-1.5 rounded-lg text-[11px] font-mono-tech bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/35 cursor-pointer" title="Comută modul pantografelor">
+          Panto: 2
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Panou Dreapta-Jos: Parametri Linie & Bilanț Forțe 3D -->
+  <section id="panel-telemetry" class="hidden md:block fixed bottom-3 right-3 z-20 cad-panel rounded-2xl p-3.5 max-h-[calc(100vh-7.5rem)] overflow-y-auto" style="width: 376px;">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-mono-tech uppercase tracking-wider text-cyan-300 font-bold">Mediu Linie & Vectori Forțe</span>
+      <button id="btn-toggle-all-forces" class="px-2 py-0.5 rounded text-[10px] font-mono-tech bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/35 cursor-pointer" title="Activează / Dezactivează toți vectorii 3D">
+        Toți Vectorii: ON
+      </button>
+    </div>
+
+    <!-- Controale Interactive ale Căii Ferate & Mediului -->
+    <div class="space-y-2 mb-2.5 bg-slate-950/55 p-2.5 rounded-xl border border-sky-500/20">
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-orange-300">Declivitate linie (i)</span>
+          <span class="font-mono-tech font-bold text-orange-300"><span id="val-slope">0.0</span> ‰ <span id="slope-label" class="text-[10px] font-normal text-sky-300/70">(Palier)</span></span>
+        </div>
+        <input id="slider-slope" type="range" min="-25" max="25" step="0.5" value="0" class="w-full slope-slider" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-fuchsia-300">Rază curbă linie (R<sub>c</sub>)</span>
+          <span class="font-mono-tech font-bold text-fuchsia-300"><span id="val-curve">Aliniament (∞)</span></span>
+        </div>
+        <input id="slider-curve" type="range" min="0" max="100" step="1" value="0" class="w-full curve-slider" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-[11px] mb-0.5">
+          <span class="text-purple-300">Vânt longitudinal (V<sub>vânt</sub>)</span>
+          <span class="font-mono-tech font-bold text-purple-300"><span id="val-wind">0</span> km/h <span id="wind-label" class="text-[10px] font-normal text-sky-300/70">(Calm)</span></span>
+        </div>
+        <input id="slider-wind" type="range" min="-90" max="90" step="5" value="0" class="w-full wind-slider" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 mb-2.5">
+      <div>
+        <label class="block text-[10px] text-sky-300/80 mb-1">Compoziție tren</label>
+        <select id="select-cargo" class="w-full bg-slate-900/95 border border-sky-500/35 rounded-lg px-2 py-1 text-[11px] font-mono-tech text-cyan-200 outline-none cursor-pointer">
+          <option value="0">120 t (Izolată · 0 vag.)</option>
+          <option value="400">520 t (4 vagoane marfă)</option>
+          <option value="800">920 t (8 vagoane marfă)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[10px] text-sky-300/80 mb-1">Aderență șină</label>
+        <select id="select-rail" class="w-full bg-slate-900/95 border border-sky-500/35 rounded-lg px-2 py-1 text-[11px] font-mono-tech text-cyan-200 outline-none cursor-pointer">
+          <option value="1.0">Uscată (μ ≈ 0.33)</option>
+          <option value="0.72">Umedă (μ ≈ 0.24)</option>
+          <option value="0.45">Polei / Frunze (μ ≈ 0.15)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Legendă Interactivă a Tuturor Forțelor 3D (Click pentru a afișa/ascunde fiecare vector) -->
+    <div class="text-[10px] text-sky-300/75 font-mono-tech mb-1 flex justify-between">
+      <span>VECTORI FORȚE 3D (Click = ON/OFF):</span>
+      <span>kN</span>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono-tech bg-slate-950/75 rounded-xl p-2 border border-sky-500/20">
+      <button type="button" data-force="traction" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-cyan-950/60 border border-cyan-400/40 hover:bg-cyan-900/70 cursor-pointer text-left">
+        <span class="text-cyan-300">● F<sub>tracțiune</sub></span>
+        <span id="f-tract-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="adhesion" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-emerald-950/60 border border-emerald-400/40 hover:bg-emerald-900/70 cursor-pointer text-left">
+        <span class="text-emerald-300">● F<sub>aderență</sub></span>
+        <span id="f-adh-val" class="text-white font-semibold">388.5</span>
+      </button>
+      <button type="button" data-force="brake" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-rose-950/60 border border-rose-400/40 hover:bg-rose-900/70 cursor-pointer text-left">
+        <span class="text-rose-300">● F<sub>frânare</sub></span>
+        <span id="f-brake-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="rolling" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-yellow-950/60 border border-yellow-400/40 hover:bg-yellow-900/70 cursor-pointer text-left">
+        <span class="text-yellow-300">● R<sub>rulare</sub></span>
+        <span id="f-roll-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="slope" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-orange-950/60 border border-orange-400/40 hover:bg-orange-900/70 cursor-pointer text-left">
+        <span class="text-orange-300">● R<sub>rampă</sub></span>
+        <span id="f-slope-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="curve" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-fuchsia-950/60 border border-fuchsia-400/40 hover:bg-fuchsia-900/70 cursor-pointer text-left">
+        <span class="text-fuchsia-300">● R<sub>curbă</sub></span>
+        <span id="f-curve-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="wind" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-purple-950/60 border border-purple-400/40 hover:bg-purple-900/70 cursor-pointer text-left">
+        <span class="text-purple-300">● F<sub>vânt</sub></span>
+        <span id="f-wind-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="inertia" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-lime-950/60 border border-lime-400/40 hover:bg-lime-900/70 cursor-pointer text-left">
+        <span class="text-lime-300">● F<sub>inerție</sub></span>
+        <span id="f-inertia-val" class="text-white font-semibold">0.0</span>
+      </button>
+      <button type="button" data-force="gravity" class="force-toggle flex justify-between items-center px-1.5 py-1 rounded bg-sky-950/70 border border-sky-400/40 hover:bg-sky-900/80 cursor-pointer text-left col-span-2">
+        <span class="text-sky-300">● G<sub>greutate</sub> / N<sub>reacțiune</sub> (Vertical)</span>
+        <span id="f-grav-val" class="text-white font-semibold">1177.2 kN</span>
+      </button>
+      <div class="flex justify-between col-span-2 pt-1 border-t border-sky-500/15">
+        <span class="text-cyan-300">■ Mod Regulator (V<sub>set</sub>):</span>
+        <span id="auto-mode-val" class="text-emerald-300 font-bold">LIBER / STAȚIONARE (0 km/h)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Etichete plutitoare 3D pentru vectorii de forță -->
+  <div id="force-labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
